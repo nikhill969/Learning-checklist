@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Local data (user tasks + context) and backups
+data/
+
+# Environment / secrets: block the real .env and every backup/variant
+.env
+.env.*
+!.env.example
+*.env
+*.env.bak
+.env.bak
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Logs
+*.log
+
+# Editor / OS
+.DS_Store
+Thumbs.db
