@@ -53,15 +53,38 @@ npm run mock-ai    # OpenAI-compatible mock on :4000
 AI_API_KEY=mock AI_BASE_URL=http://localhost:4000/v1 npm run dev
 ```
 
+## Security
+
+The API server binds to **127.0.0.1 only** by default, so it is not reachable
+from the network. To expose it (e.g. on a LAN), set `HOST=0.0.0.0` — and pair
+that with the optional rate limiter:
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `HOST` | `127.0.0.1` | Interface to bind. Loopback by default. |
+| `RATE_LIMIT_ENABLED` | off | Toggles the in-memory per-IP rate limiter for `/api`. |
+| `RATE_LIMIT_MAX` | `300` | Max requests per window per client. |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window length. |
+
+The app sets hardening headers on every response (`X-Content-Type-Options`,
+`X-Frame-Options`, `Referrer-Policy`, CSP, ...). AI-provider errors are logged
+server-side and returned to the client as generic messages. The data file is
+written with user-only permissions (`0600`, directory `0700`).
+
+Note: running "Update Plan" / "Plan Today" sends your checklist and study
+context to the configured AI provider (OpenAI by default). Point
+`AI_BASE_URL` at a local model if you don't want that.
+
 ## Tests
 
 ```sh
 npm test
 ```
 
-38 unit + integration tests cover the store (CRUD, nesting, persistence), the
-operation validator (atomic batches, cycle prevention, data preservation), and
-the full HTTP API workflow with a scripted AI provider.
+Unit + integration tests cover the store (CRUD, nesting, persistence), the
+operation validator (atomic batches, cycle prevention, data preservation),
+security hardening (headers, rate limiter, generic AI errors), and the full
+HTTP API workflow with a scripted AI provider.
 
 ## Architecture
 

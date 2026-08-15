@@ -59,10 +59,11 @@ export class Store {
   save(): void {
     if (!this.file) return;
     const dir = path.dirname(this.file);
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.tmp`;
     const backup = `${this.file}.bak`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
+    // Restrictive permissions: the file holds personal study data.
+    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), { encoding: 'utf8', mode: 0o600 });
     if (fs.existsSync(this.file)) {
       fs.copyFileSync(this.file, backup);
     }

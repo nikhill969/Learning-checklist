@@ -85,11 +85,14 @@ export class APIProvider implements AIProvider {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {
-      throw new AIError(`Could not reach AI provider at ${this.baseUrl}: ${(err as Error).message}`);
+      // Full detail to the server log; a generic message to the client (no endpoint/network leaks).
+      console.error(`AI provider request failed (${this.baseUrl}): ${(err as Error).message}`);
+      throw new AIError('Could not reach the AI provider.');
     }
     if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new AIError(`AI provider error ${res.status}: ${body.slice(0, 300)}`);
+      const detail = await res.text().catch(() => '');
+      console.error(`AI provider error ${res.status} (${this.baseUrl}): ${detail.slice(0, 300)}`);
+      throw new AIError(`AI provider error (status ${res.status}).`);
     }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const content = data.choices?.[0]?.message?.content;

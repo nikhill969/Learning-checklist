@@ -5,15 +5,37 @@ import express from 'express';
 import { AIProvider } from './ai.js';
 import { OperationError, applyOperations, parseOperationBatch } from './operations.js';
 import { buildTodayPrompt, buildUpdatePrompt, parseTodayResponse, parseUpdateResponse } from './planner.js';
+import { RateLimitConfig, rateLimit, rateLimitFromEnv } from './rate-limit.js';
 import { Store } from './store.js';
 import { Priority, StudyContext } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+export interface AppOptions {
+  /** Overrides the rate limiter (defaults to configuration from environment variables). */
+  rateLimit?: RateLimitConfig;
+}
+
+/** Hardening headers for all responses; harmless for the JSON API, protects the served SPA. */
+function securityHeaders(_req: express.Request, res: express.Response, next: express.NextFunction) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+      "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  );
+  next();
+}
+
 /** Builds the Express app around a store and an AI provider (both injectable for tests). */
-export function createApp(store: Store, provider: AIProvider) {
+export function createApp(store: Store, provider: AIProvider, options: AppOptions = {}) {
   const app = express();
+  app.use(securityHeaders);
   app.use(express.json());
+  app.use('/api', rateLimit(options.rateLimit ?? rateLimitFromEnv()));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });

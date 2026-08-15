@@ -6,12 +6,15 @@ import { Store } from './store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3001);
+// Bind to loopback by default so the API is not reachable from the network.
+// Set HOST=0.0.0.0 only if you intend to expose it (pair with RATE_LIMIT_ENABLED).
+const HOST = process.env.HOST ?? '127.0.0.1';
 const STORE_FILE = process.env.STORE_FILE ?? path.resolve(__dirname, '../data/store.json');
 
 const store = new Store(STORE_FILE);
 const app = createApp(store, providerFromEnv());
 
-app.listen(PORT, () => {
-  console.log(`Learning Checklist server listening on http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`Learning Checklist server listening on http://${HOST}:${PORT}`);
 });
 
