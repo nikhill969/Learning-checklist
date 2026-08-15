@@ -23,17 +23,18 @@ export function ContextEditor({ context, onSave }: { context: StudyContext; onSa
   };
 
   return (
-    <section className="context">
-      <div className="panel-head">
+    <section className="card" id="context-card">
+      <div className="card-head">
         <h2>Context</h2>
-        <span className="context-hint">Shared with the AI planner.</span>
+        <span className="hint">Shared with the AI planner</span>
       </div>
       <div className="context-fields">
         {FIELDS.map((f) => (
-          <label key={f.key} className="context-field">
+          <label key={f.key} className="field">
             <span>{f.label}</span>
             {f.multiline ? (
               <textarea
+                className="input"
                 value={draft[f.key]}
                 rows={f.key === 'goal' ? 3 : 2}
                 onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
@@ -41,6 +42,7 @@ export function ContextEditor({ context, onSave }: { context: StudyContext; onSa
               />
             ) : (
               <input
+                className="input"
                 value={draft[f.key]}
                 onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
                 placeholder={f.placeholder}
@@ -49,9 +51,11 @@ export function ContextEditor({ context, onSave }: { context: StudyContext; onSa
           </label>
         ))}
       </div>
-      <button className="save-context" onClick={submit}>
-        {saved ? 'Saved ✓' : 'Save context'}
-      </button>
+      <div className="card-actions">
+        <button type="button" className="btn" onClick={submit}>
+          {saved ? 'Saved' : 'Save context'}
+        </button>
+      </div>
     </section>
   );
 }

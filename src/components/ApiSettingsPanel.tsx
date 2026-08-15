@@ -69,33 +69,36 @@ export function ApiSettingsPanel() {
   };
 
   return (
-    <section className="context api-settings">
-      <div className="panel-head">
+    <section className="card" id="settings-card">
+      <div className="card-head">
         <h2>API Settings</h2>
-        <span className="context-hint">Used by the AI planner</span>
+        <span className="hint">Used by the AI planner</span>
       </div>
       <div className="context-fields">
-        <label className="context-field">
+        <label className="field">
           <span>Base URL</span>
           <input
+            className="input"
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
             placeholder="https://api.openai.com/v1"
             spellCheck={false}
           />
         </label>
-        <label className="context-field">
+        <label className="field">
           <span>Model ID</span>
           <input
+            className="input"
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder="gpt-4o-mini"
             spellCheck={false}
           />
         </label>
-        <label className="context-field">
+        <label className="field">
           <span>API key</span>
           <input
+            className="input"
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
@@ -107,14 +110,14 @@ export function ApiSettingsPanel() {
       {settings?.apiKeySet && (
         <p className="key-hint">
           Key saved: <code>{settings.apiKeyMasked}</code>{' '}
-          <button type="button" className="remove-key" onClick={removeKey} disabled={busy}>
+          <button type="button" className="textlink" onClick={removeKey} disabled={busy}>
             Remove
           </button>
         </p>
       )}
-      <div className="settings-actions">
-        <button className="primary" onClick={save} disabled={busy}>
-          {saved ? 'Saved ✓' : 'Save settings'}
+      <div className="card-actions">
+        <button type="button" className="btn primary" onClick={save} disabled={busy}>
+          {saved ? 'Saved' : 'Save settings'}
         </button>
       </div>
       {error && <p className="error">{error}</p>}

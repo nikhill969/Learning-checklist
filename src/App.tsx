@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { ApiSettingsPanel } from './components/ApiSettingsPanel';
 import { Checklist } from './components/Checklist';
 import { ContextEditor } from './components/ContextEditor';
 import { PlannerPanel } from './components/PlannerPanel';
+import { IconCalendar, IconPlus, IconSparkle } from './components/icons';
 import { Operation, Priority, Proposal, StateResponse, TodayPlan } from './types';
 
 export default function App() {
   const [state, setState] = useState<StateResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const newTaskRequest = useRef<() => void>(() => {});
 
   const refresh = useCallback(async () => {
     setState(await api.getState());
@@ -48,23 +50,66 @@ export default function App() {
     void runTask(() => api.deleteTask(id));
   };
 
+  const requestNewTask = () => {
+    newTaskRequest.current();
+    document.getElementById('tasks-card')?.scrollIntoView();
+  };
+
   return (
     <div className="app">
       <header className="app-header">
         <h1>Learning Checklist</h1>
-        <span className="tagline">Your curriculum, managed by an AI planner.</span>
+        <p className="tagline">Your curriculum, managed by an AI planner.</p>
       </header>
-      <main className="layout">
-        <div className="main-col">
+
+      <div className="layout">
+        <aside className="sidebar" aria-label="Quick actions and navigation">
+          <div className="sidebar-sect">
+            <h3>Quick Action</h3>
+            <button type="button" className="qaction" onClick={requestNewTask}>
+              <IconPlus size={16} />
+              <span>New task</span>
+            </button>
+            <a className="qaction" href="#planner-card">
+              <IconSparkle size={16} />
+              <span>Update Plan</span>
+            </a>
+            <a className="qaction" href="#planner-card">
+              <IconCalendar size={16} />
+              <span>Plan Today</span>
+            </a>
+          </div>
+
+          <hr className="divider" />
+
+          <div className="sidebar-sect">
+            <h3>Navigation</h3>
+            <a className="navlink" href="#tasks-card">
+              Tasks
+            </a>
+            <a className="navlink" href="#planner-card">
+              Planner
+            </a>
+            <a className="navlink" href="#context-card">
+              Context
+            </a>
+            <a className="navlink" href="#settings-card">
+              API Settings
+            </a>
+          </div>
+        </aside>
+
+        <main className="main-col">
           <Checklist
             tasks={state.tasks}
             onToggle={(id) => runTask(() => api.toggleTask(id))}
             onCreate={handleCreate}
             onUpdate={handleUpdate}
             onDelete={handleDelete}
+            onRegisterNewTask={(fn) => {
+              newTaskRequest.current = fn;
+            }}
           />
-        </div>
-        <aside className="side-col">
           <PlannerPanel
             onPlanUpdate={async (update: string): Promise<Proposal[]> => (await api.planUpdate(update)).proposals}
             onPlanApply={async (operations: Operation[]) => {
@@ -72,12 +117,21 @@ export default function App() {
             }}
             onPlanToday={async (minutes: number): Promise<TodayPlan> => api.planToday(minutes)}
           />
-          <ApiSettingsPanel />
+        </main>
+
+        <aside className="side-col">
           <ContextEditor context={state.context} onSave={(patch) => void runTask(() => api.putContext(patch))} />
+          <ApiSettingsPanel />
         </aside>
-      </main>
+      </div>
+
       <footer className="app-footer">
-        Data is stored locally. Press <strong>Update Plan</strong> — no checklist changes happen without your approval.
+        <div className="callout">
+          <p>
+            Data is stored locally. Press <strong>Update Plan</strong> — no checklist changes happen without your
+            approval.
+          </p>
+        </div>
       </footer>
     </div>
   );
