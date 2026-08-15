@@ -169,6 +169,27 @@ server, no separate services to install.
 The app works without any AI key — all checklist features are local. Only
 "Update Plan" and "Plan Today" need a provider.
 
+### Configure in the app (recommended)
+
+Open the **API Settings** panel (right-hand column) and enter:
+
+- **API key** — your provider's key
+- **Model ID** — e.g. `gpt-4o-mini`
+- **Base URL** — any OpenAI-compatible chat completions endpoint, e.g.
+  `https://api.openai.com/v1` or a local model such as Ollama's
+  `http://localhost:11434/v1`
+
+Click **Save settings**. The values take effect immediately and are saved to
+`data/settings.json` (gitignored, written with user-only permissions). The
+API key is stored server-side so the app can use it; the browser only ever
+receives a masked hint (e.g. `sk-…abcd`), never the full key. Leaving the key
+field blank keeps the current key; use **Remove** to delete it.
+
+### Configure via environment variables (fallback)
+
+Environment variables are used as the initial defaults (first run) and are
+overridden by values saved through the API Settings panel:
+
 ```sh
 AI_API_KEY=your-key AI_BASE_URL=https://api.openai.com/v1 AI_MODEL=gpt-4o-mini npm run dev
 ```

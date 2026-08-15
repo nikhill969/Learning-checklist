@@ -1,10 +1,12 @@
+import type { ApiSettings } from './settings.js';
+
 /**
  * Provider abstraction for the AI planner.
  *
  * `AIProvider` is the only seam the rest of the app talks to, so a local model
  * can be added later by implementing `LocalProvider` without touching the
- * planner or the UI. Credentials always come from environment variables and
- * never reach the frontend.
+ * planner or the UI. Credentials come from environment variables or from the
+ * user's saved settings and never reach the frontend.
  */
 export interface AIProvider {
   /** Returns the raw text of the model's reply to `prompt`. */
@@ -37,25 +39,41 @@ export class APIProvider implements AIProvider {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly model: string;
-  private readonly jsonMode: boolean;
+  private readonly jsonModeOverride?: boolean;
   private readonly timeoutMs: number;
+  /** When provided, apiKey/baseUrl/model are read live from user settings on every call. */
+  private readonly settingsRef?: () => ApiSettings;
 
-  constructor(config: APIProviderConfig = {}) {
+  constructor(config: APIProviderConfig = {}, settingsRef?: () => ApiSettings) {
     this.apiKey = config.apiKey ?? '';
     this.baseUrl = (config.baseUrl ?? 'https://api.openai.com/v1').replace(/\/$/, '');
     this.model = config.model ?? 'gpt-4o-mini';
-    this.jsonMode = config.jsonMode ?? /^https:\/\/api\.openai\.com/i.test(this.baseUrl);
+    this.jsonModeOverride = config.jsonMode;
     this.timeoutMs = config.timeoutMs ?? 60_000;
+    this.settingsRef = settingsRef;
   }
 
   get configured(): boolean {
-    return this.apiKey.length > 0;
+    return this.effectiveSettings().apiKey.length > 0;
+  }
+
+  private effectiveSettings(): { apiKey: string; baseUrl: string; model: string } {
+    if (this.settingsRef) {
+      const s = this.settingsRef();
+      return { apiKey: s.apiKey, baseUrl: s.baseUrl.replace(/\/$/, ''), model: s.model };
+    }
+    return { apiKey: this.apiKey, baseUrl: this.baseUrl, model: this.model };
+  }
+
+  private jsonModeFor(baseUrl: string): boolean {
+    return this.jsonModeOverride ?? /^https:\/\/api\.openai\.com/i.test(baseUrl);
   }
 
   async complete(prompt: string): Promise<string> {
-    if (!this.configured) {
+    const { apiKey, baseUrl, model } = this.effectiveSettings();
+    if (!apiKey) {
       throw new AIError(
-        'No AI API key configured. Set AI_API_KEY (and optionally AI_BASE_URL / AI_MODEL) to enable the AI planner.',
+        'No AI API key configured. Set an API key in the API Settings panel, or set AI_API_KEY.',
       );
     }
     const messages: ChatMessage[] = [
@@ -69,29 +87,29 @@ export class APIProvider implements AIProvider {
     ];
     let res: Response;
     const body: Record<string, unknown> = {
-      model: this.model,
+      model,
       messages,
       temperature: 0.2,
     };
-    if (this.jsonMode) body.response_format = { type: 'json_object' };
+    if (this.jsonModeFor(baseUrl)) body.response_format = { type: 'json_object' };
     try {
-      res = await fetch(`${this.baseUrl}/chat/completions`, {
+      res = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {
       // Full detail to the server log; a generic message to the client (no endpoint/network leaks).
-      console.error(`AI provider request failed (${this.baseUrl}): ${(err as Error).message}`);
+      console.error(`AI provider request failed (${baseUrl}): ${(err as Error).message}`);
       throw new AIError('Could not reach the AI provider.');
     }
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
-      console.error(`AI provider error ${res.status} (${this.baseUrl}): ${detail.slice(0, 300)}`);
+      console.error(`AI provider error ${res.status} (${baseUrl}): ${detail.slice(0, 300)}`);
       throw new AIError(`AI provider error (status ${res.status}).`);
     }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
@@ -101,18 +119,28 @@ export class APIProvider implements AIProvider {
   }
 }
 
-/** Builds the configured provider from environment variables. */
-export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): APIProvider {
+/**
+ * Builds the configured provider from environment variables. When a
+ * `settingsRef` is provided, apiKey/baseUrl/model are resolved live from the
+ * user's saved settings on every call instead of from env.
+ */
+export function providerFromEnv(env: NodeJS.ProcessEnv = process.env, settingsRef?: () => ApiSettings): APIProvider {
   const jsonMode = env.AI_JSON_MODE;
   const timeoutMs = env.AI_TIMEOUT_MS;
-  return new APIProvider({
-    apiKey: env.AI_API_KEY ?? '',
-    baseUrl: env.AI_BASE_URL ?? undefined,
-    model: env.AI_MODEL ?? undefined,
-    jsonMode:
-      jsonMode !== undefined && jsonMode !== ''
-        ? jsonMode === '1' || jsonMode.toLowerCase() === 'true'
-        : undefined,
-    timeoutMs: timeoutMs !== undefined && timeoutMs !== '' && Number.isFinite(Number(timeoutMs)) ? Number(timeoutMs) : undefined,
-  });
+  return new APIProvider(
+    {
+      apiKey: env.AI_API_KEY ?? '',
+      baseUrl: env.AI_BASE_URL ?? undefined,
+      model: env.AI_MODEL ?? undefined,
+      jsonMode:
+        jsonMode !== undefined && jsonMode !== ''
+          ? jsonMode === '1' || jsonMode.toLowerCase() === 'true'
+          : undefined,
+      timeoutMs:
+        timeoutMs !== undefined && timeoutMs !== '' && Number.isFinite(Number(timeoutMs))
+          ? Number(timeoutMs)
+          : undefined,
+    },
+    settingsRef,
+  );
 }

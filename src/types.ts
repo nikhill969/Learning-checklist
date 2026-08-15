@@ -50,3 +50,11 @@ export interface StateResponse {
   tasks: TaskNode[];
   context: StudyContext;
 }
+
+/** API settings as returned by the server. The API key is never sent to the client. */
+export interface SettingsResponse {
+  baseUrl: string;
+  model: string;
+  apiKeySet: boolean;
+  apiKeyMasked: string;
+}

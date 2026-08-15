@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
+import { ApiSettingsPanel } from './components/ApiSettingsPanel';
 import { Checklist } from './components/Checklist';
 import { ContextEditor } from './components/ContextEditor';
 import { PlannerPanel } from './components/PlannerPanel';
@@ -71,6 +72,7 @@ export default function App() {
             }}
             onPlanToday={async (minutes: number): Promise<TodayPlan> => api.planToday(minutes)}
           />
+          <ApiSettingsPanel />
           <ContextEditor context={state.context} onSave={(patch) => void runTask(() => api.putContext(patch))} />
         </aside>
       </main>

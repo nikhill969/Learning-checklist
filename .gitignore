@@ -4,7 +4,7 @@ node_modules/
 # Build output
 dist/
 
-# Local data (user tasks + context) and backups
+# Local data (user tasks + context + API settings) and backups
 data/
 
 # Environment / secrets: block the real .env and every backup/variant

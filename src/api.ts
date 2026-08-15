@@ -1,4 +1,4 @@
-import { Operation, Priority, StateResponse, StudyContext, TodayPlan, Proposal, Task, TaskNode } from './types';
+import { Operation, Priority, SettingsResponse, StateResponse, StudyContext, TodayPlan, Proposal, Task, TaskNode } from './types';
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(url, {
@@ -35,6 +35,11 @@ export const api = {
     request<{ ok: boolean }>(`/api/tasks/${id}/move`, { method: 'POST', body: JSON.stringify({ parentId }) }),
 
   putContext: (patch: Partial<StudyContext>) => request<StudyContext>('/api/context', { method: 'PUT', body: JSON.stringify(patch) }),
+
+  getSettings: () => request<SettingsResponse>('/api/settings'),
+
+  putSettings: (patch: { apiKey?: string | null; baseUrl?: string; model?: string }) =>
+    request<SettingsResponse>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
 
   planUpdate: (update: string) => request<{ proposals: Proposal[] }>('/api/plan/update', { method: 'POST', body: JSON.stringify({ update }) }),
 

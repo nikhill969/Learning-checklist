@@ -6,6 +6,7 @@ import { AIProvider } from './ai.js';
 import { OperationError, applyOperations, parseOperationBatch } from './operations.js';
 import { buildTodayPrompt, buildUpdatePrompt, parseTodayResponse, parseUpdateResponse } from './planner.js';
 import { RateLimitConfig, rateLimit, rateLimitFromEnv } from './rate-limit.js';
+import { SettingsPatch, SettingsStore } from './settings.js';
 import { Store } from './store.js';
 import { Priority, StudyContext } from './types.js';
 
@@ -14,6 +15,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export interface AppOptions {
   /** Overrides the rate limiter (defaults to configuration from environment variables). */
   rateLimit?: RateLimitConfig;
+  /** API settings store (defaults to an in-memory one seeded from environment variables). */
+  settings?: SettingsStore;
+}
+
+function isValidHttpUrl(v: string): boolean {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 /** Hardening headers for all responses; harmless for the JSON API, protects the served SPA. */
@@ -33,6 +45,7 @@ function securityHeaders(_req: express.Request, res: express.Response, next: exp
 /** Builds the Express app around a store and an AI provider (both injectable for tests). */
 export function createApp(store: Store, provider: AIProvider, options: AppOptions = {}) {
   const app = express();
+  const settings = options.settings ?? new SettingsStore();
   app.use(securityHeaders);
   app.use(express.json());
   app.use('/api', rateLimit(options.rateLimit ?? rateLimitFromEnv()));
@@ -175,6 +188,60 @@ export function createApp(store: Store, provider: AIProvider, options: AppOption
     }
     res.json(store.setContext(patch));
     store.save();
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* API settings                                                      */
+  /* ---------------------------------------------------------------- */
+
+  const settingsResponse = () => {
+    const s = settings.get();
+    return {
+      baseUrl: s.baseUrl,
+      model: s.model,
+      apiKeySet: settings.hasApiKey(),
+      apiKeyMasked: settings.apiKeyMasked(),
+    };
+  };
+
+  app.get('/api/settings', (_req, res) => {
+    res.json(settingsResponse());
+  });
+
+  app.put('/api/settings', (req, res) => {
+    const { apiKey, baseUrl, model } = (req.body ?? {}) as {
+      apiKey?: unknown;
+      baseUrl?: unknown;
+      model?: unknown;
+    };
+    const patch: SettingsPatch = {};
+    if (apiKey !== undefined) {
+      if (apiKey !== null && typeof apiKey !== 'string') {
+        res.status(400).json({ error: 'apiKey must be a string or null' });
+        return;
+      }
+      patch.apiKey = apiKey as string | null;
+    }
+    if (baseUrl !== undefined) {
+      if (typeof baseUrl !== 'string' || !isValidHttpUrl(baseUrl.trim())) {
+        res.status(400).json({ error: 'baseUrl must be a valid http:// or https:// URL' });
+        return;
+      }
+      patch.baseUrl = baseUrl.trim();
+    }
+    if (model !== undefined) {
+      if (typeof model !== 'string' || model.trim() === '') {
+        res.status(400).json({ error: 'model must be a non-empty string' });
+        return;
+      }
+      patch.model = model.trim();
+    }
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: 'no settings provided' });
+      return;
+    }
+    settings.update(patch);
+    res.json(settingsResponse());
   });
 
   /* ---------------------------------------------------------------- */
